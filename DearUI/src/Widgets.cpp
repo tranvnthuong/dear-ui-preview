@@ -2,7 +2,6 @@
 #include <Animation.h>
 #include <Theme.h>
 #include <algorithm>
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 
@@ -104,7 +103,8 @@ bool AnimatedButton(const char* label, bool small)
 }
 
 template <typename T>
-bool DrawModernSlider(const char* label, T* value, T minimum, T maximum, bool integer)
+bool DrawModernSlider(
+    const char* label, T* value, T minimum, T maximum, bool integer, const char* valueFormat)
 {
     if (!label || !value || maximum <= minimum)
         return false;
@@ -113,7 +113,11 @@ bool DrawModernSlider(const char* label, T* value, T minimum, T maximum, bool in
     const float available = std::max(1.0f, ImGui::GetContentRegionAvail().x);
     const char* labelEnd = std::strstr(label, "##");
     char valueText[48]{};
-    if (integer)
+    if (valueFormat && valueFormat[0] != '\0' && integer)
+        std::snprintf(valueText, sizeof(valueText), valueFormat, static_cast<int>(*value));
+    else if (valueFormat && valueFormat[0] != '\0')
+        std::snprintf(valueText, sizeof(valueText), valueFormat, static_cast<double>(*value));
+    else if (integer)
         std::snprintf(valueText, sizeof(valueText), "%d", static_cast<int>(*value));
     else if (maximum - minimum <= static_cast<T>(10))
         std::snprintf(valueText, sizeof(valueText), "%.2f", static_cast<double>(*value));
@@ -298,11 +302,19 @@ bool ToggleButton(const char* id, bool* value)
 }
 bool SliderFloat(const char* label, float* value, float min, float max)
 {
-    return DrawModernSlider(label, value, min, max, false);
+    return DrawModernSlider(label, value, min, max, false, nullptr);
+}
+bool SliderFloat(const char* label, float* value, float min, float max, const char* format)
+{
+    return DrawModernSlider(label, value, min, max, false, format);
 }
 bool SliderInt(const char* label, int* value, int min, int max)
 {
-    return DrawModernSlider(label, value, min, max, true);
+    return DrawModernSlider(label, value, min, max, true, nullptr);
+}
+bool SliderInt(const char* label, int* value, int min, int max, const char* format)
+{
+    return DrawModernSlider(label, value, min, max, true, format);
 }
 bool DragFloat(const char* label, float* value, float speed, float min, float max)
 {
@@ -363,7 +375,7 @@ bool ListBox(const char* label, int* current, const char* const items[], int cou
 }
 void ProgressBar(float fraction, const ImVec2& size, const char* overlay)
 {
-    ImGui::ProgressBar(std::clamp(fraction, 0.0f, 1.0f), size, overlay);
+    ImGui::ProgressBar(fraction, size, overlay);
 }
 bool ColorEdit(const char* label, float color[4])
 {
