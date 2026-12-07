@@ -8,10 +8,8 @@
 #include <Windows.h>
 #include <Windowsx.h>
 #include <algorithm>
-#include <cmath>
 #include <string>
 #include <vector>
-#include <cstdint>
 
 static ID3D11Device* g_device = nullptr;
 static ID3D11DeviceContext* g_context = nullptr;
@@ -569,8 +567,11 @@ void WidgetCard(int category, const ImVec2& size)
     else if (category == 5)
     {
         dui::BeginPanel("Misc Widgets", size);
-        dui::SliderFloat("Slider", &slider, 0, 100);
-        dui::ProgressBar(progress, ImVec2(-1, 0), "68%");
+        dui::SliderFloat("Slider", &slider, 0, 100, "Value: %.0f");
+        char overlay[32];
+        sprintf(overlay, "%.0f%%", slider);
+        ImGui::Text("Progress overlay");
+        dui::ProgressBar(slider / 100.0f, ImVec2(-1, 22), overlay);
         dui::DragFloat("Drag Float", &drag, .1f, 0, 100);
         dui::Separator();
         dui::Text("Text formatting");
@@ -583,7 +584,7 @@ void WidgetCard(int category, const ImVec2& size)
     {
         dui::BeginPanel("All Components", size);
         dui::SliderFloat("Slider", &slider, 0, 100);
-        dui::ProgressBar(progress, ImVec2(-1, 0));
+        dui::ProgressBar(progress, ImVec2(-1, 22));
         dui::DragFloat("Drag", &drag, .1f, 0, 100);
         dui::Toggle("Toggle", &enabled);
         dui::EndPanel();
@@ -824,9 +825,9 @@ void SettingsPage()
     if (dui::Button("Purple"))
         dui::Theme::Apply(dui::Theme::Purple());
     dui::Separator();
-    dui::SliderFloat("Animation speed", &speed, .1f, 3);
+    dui::SliderFloat("Animation speed", &speed, .1f, 3, "%.1fx");
     dui::Animation::SetSpeed(speed);
-    if (dui::SliderFloat("Window opacity", &g_windowOpacity, 0.0f, 1.0f))
+    if (dui::SliderFloat("Window opacity", &g_windowOpacity, 0.0f, 1.0f, "%.2f%%"))
         dui::Theme::SetSurfaceOpacity(g_windowOpacity);
     ImGui::Checkbox("Reduced motion", &reduced);
     dui::Animation::SetReducedMotion(reduced);
