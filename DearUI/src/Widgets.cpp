@@ -10,6 +10,74 @@ namespace dui
 {
 namespace
 {
+void DrawSelectableBackground(
+    bool selected, bool hovered, const ImVec2& itemMin, const ImVec2& itemMax)
+{
+    if ((!selected && !hovered) || itemMax.x <= itemMin.x || itemMax.y <= itemMin.y)
+        return;
+
+    const auto& theme = Theme::Get();
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    ImVec4 background = selected ? theme.Active : theme.Hover;
+    if (selected)
+        background.w *= 0.24f;
+    drawList->AddRectFilled(itemMin,
+        itemMax,
+        ImGui::GetColorU32(background),
+        ImGui::GetStyle().FrameRounding);
+}
+
+void DrawSelectionMark(bool selected)
+{
+    if (!selected)
+        return;
+
+    const ImVec2 itemMin = ImGui::GetItemRectMin();
+    const ImVec2 itemMax = ImGui::GetItemRectMax();
+    if (itemMax.x <= itemMin.x || itemMax.y <= itemMin.y)
+        return;
+
+    const auto& theme = Theme::Get();
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+    // Draw a check with lines so it works with any font atlas.
+    const float side = std::min(itemMax.y - itemMin.y, ImGui::GetFontSize()) * 0.42f;
+    const ImVec2 center(itemMax.x - ImGui::GetStyle().FramePadding.x - side * 0.5f,
+        (itemMin.y + itemMax.y) * 0.5f);
+    const ImVec2 a(center.x - side * 0.5f, center.y);
+    const ImVec2 b(center.x - side * 0.12f, center.y + side * 0.34f);
+    const ImVec2 c(center.x + side * 0.52f, center.y - side * 0.38f);
+    const ImU32 markColor = ImGui::GetColorU32(theme.Active);
+    drawList->AddLine(a, b, markColor, 2.0f);
+    drawList->AddLine(b, c, markColor, 2.0f);
+}
+
+bool DrawSelectableRow(const char* label, bool selected, const ImVec2& size = ImVec2(0, 0))
+{
+    const char* visibleLabel = label ? label : "";
+    const ImVec2 cursor = ImGui::GetCursorScreenPos();
+    const ImVec2 labelSize = ImGui::CalcTextSize(visibleLabel);
+    const ImVec2 spacing = ImGui::GetStyle().ItemSpacing;
+    const float width = size.x > 0.0f ? size.x : ImGui::GetContentRegionAvail().x;
+    const float height = size.y > 0.0f ? size.y : labelSize.y;
+    const ImVec2 itemMin(cursor.x - spacing.x * 0.5f, cursor.y - spacing.y * 0.5f);
+    const ImVec2 itemMax(cursor.x + width + spacing.x * 0.5f,
+        cursor.y + height + spacing.y * 0.5f);
+    const bool hovered = ImGui::IsMouseHoveringRect(itemMin, itemMax, true);
+
+    // Paint the rounded fill before Selectable submits its label, so the text
+    // stays crisp and readable on hover and selection.
+    DrawSelectableBackground(selected, hovered, itemMin, itemMax);
+
+    const ImVec4 transparent(0, 0, 0, 0);
+    ImGui::PushStyleColor(ImGuiCol_Header, transparent);
+    ImGui::PushStyleColor(ImGuiCol_HeaderHovered, transparent);
+    ImGui::PushStyleColor(ImGuiCol_HeaderActive, transparent);
+    const bool pressed = ImGui::Selectable(visibleLabel, selected, 0, size);
+    ImGui::PopStyleColor(3);
+    DrawSelectionMark(selected);
+    return pressed;
+}
+
 bool AnimatedButton(const char* label, bool small)
 {
     if (!label)
@@ -168,7 +236,7 @@ bool Selectable(const char* label, bool* value)
 {
     if (!value)
         return false;
-    bool changed = ImGui::Selectable(label, *value);
+    const bool changed = DrawSelectableRow(label, *value);
     if (changed)
         *value = !*value;
     return changed;
@@ -266,7 +334,32 @@ bool Combo(const char* label, int* current, const char* const items[], int count
 }
 bool ListBox(const char* label, int* current, const char* const items[], int count)
 {
-    return ImGui::ListBox(label, current, items, count);
+    if (!current || count < 0 || (!items && count > 0))
+        return false;
+
+    const int visibleItems = std::min(count, 7);
+    const float height = ImGui::GetTextLineHeightWithSpacing() * (visibleItems + 0.25f) +
+        ImGui::GetStyle().FramePadding.y * 2.0f;
+    if (!ImGui::BeginListBox(label ? label : "", ImVec2(0, height)))
+        return false;
+
+    bool changed = false;
+    for (int i = 0; i < count; ++i)
+    {
+        ImGui::PushID(i);
+        const bool selected = *current == i;
+        const char* itemLabel = items[i] ? items[i] : "*Unknown item*";
+        if (DrawSelectableRow(itemLabel, selected))
+        {
+            *current = i;
+            changed = true;
+        }
+        if (selected)
+            ImGui::SetItemDefaultFocus();
+        ImGui::PopID();
+    }
+    ImGui::EndListBox();
+    return changed;
 }
 void ProgressBar(float fraction, const ImVec2& size, const char* overlay)
 {
