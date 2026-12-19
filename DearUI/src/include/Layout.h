@@ -4,6 +4,10 @@
 
 namespace dui
 {
+namespace detail
+{
+void ClaimPanelDragForActiveWidget();
+}
 bool BeginWindow(const char*, bool* open = nullptr, ImGuiWindowFlags flags = 0);
 void EndWindow();
 bool BeginPanel(const char*, const ImVec2& size = ImVec2(0, 0), bool showTitle = true);

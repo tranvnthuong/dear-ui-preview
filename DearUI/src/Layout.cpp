@@ -25,6 +25,7 @@ struct PanelScrollState
     bool pressCandidate = false;
     bool dragging = false;
     int lastFrame = 0;
+    int sliderDragFrame = -1;
 };
 struct TabLayoutState
 {
@@ -71,6 +72,20 @@ bool SnapIndicatorsDuringInteraction()
         ImGui::IsMouseDragging(ImGuiMouseButton_Left));
 }
 }  // namespace
+namespace detail
+{
+void ClaimPanelDragForActiveWidget()
+{
+    ImGuiWindow* window = ImGui::GetCurrentWindow();
+    const int frame = ImGui::GetFrameCount();
+    for (; window; window = window->ParentWindow)
+    {
+        const auto it = panelScrollStates.find(window->ID);
+        if (it != panelScrollStates.end())
+            it->second.sliderDragFrame = frame;
+    }
+}
+}  // namespace detail
 bool BeginWindow(const char* t, bool* o, ImGuiWindowFlags f)
 {
     ImVec4 bg = Theme::Get().WindowBg;
@@ -124,9 +139,10 @@ bool BeginPanel(const char* t, const ImVec2& s, bool showTitle)
         const bool mouseDown = ImGui::IsMouseDown(ImGuiMouseButton_Left);
         const bool mouseReleased = ImGui::IsMouseReleased(ImGuiMouseButton_Left);
         const bool dragThresholdReached = ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left);
-        if (!scrollState.dragging && dragThresholdReached)
+        const bool sliderOwnsDrag = scrollState.sliderDragFrame >= ImGui::GetFrameCount() - 1;
+        if (!scrollState.dragging && dragThresholdReached && !sliderOwnsDrag)
         {
-            // Let a panel drag take over from buttons and other widgets beneath the pointer.
+            // Let a panel drag take over from widgets, while active sliders retain pointer input.
             ImGui::ClearActiveID();
             scrollState.dragging = true;
         }

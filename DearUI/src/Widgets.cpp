@@ -1,4 +1,5 @@
 #include <Widgets.h>
+#include <Layout.h>
 #include <Animation.h>
 #include <Theme.h>
 #include <algorithm>
@@ -138,6 +139,8 @@ bool DrawModernSlider(
     ImGui::InvisibleButton("##modern_slider", ImVec2(available, height));
     const bool hovered = ImGui::IsItemHovered();
     const bool active = ImGui::IsItemActive();
+    if (active)
+        detail::ClaimPanelDragForActiveWidget();
     const ImGuiID itemId = ImGui::GetItemID();
     bool changed = false;
     const float left = p.x + ImGui::GetFontSize() * .4f;
