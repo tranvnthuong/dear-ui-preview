@@ -31,8 +31,15 @@ struct SegmentedTabItem
     std::string label;
     ImVec2 min, max;
     int index = 0;
-    int* active = nullptr;
+    int activeIndex = -1;
 };
+struct TabDragState
+{
+    ImGuiID window = 0;
+    bool dragging = false;
+    int preview = -1;
+};
+std::unordered_map<ImGuiID, TabDragState> tabDragStates;
 std::vector<TabState> tabItems;
 std::vector<ImGuiID> contentIds;
 std::vector<bool> contentScales;
@@ -164,12 +171,13 @@ void EndSegmentedTabs()
     drawList->AddRectFilled(min, max, ImGui::GetColorU32(theme.ChildBg), rounding);
     auto selected = std::find_if(segmentedTabs.begin(),
         segmentedTabs.end(),
-        [](const auto& item) { return item.active && *item.active == item.index; });
+        [](const auto& item) { return item.activeIndex == item.index; });
     if (selected != segmentedTabs.end())
     {
-        const ImVec2 targetPos = selected->min;
-        const ImVec2 targetSize(
-            selected->max.x - selected->min.x, selected->max.y - selected->min.y);
+        const float expand = 1.5f;
+        const ImVec2 targetSize(selected->max.x - selected->min.x + expand * 2,
+            selected->max.y - selected->min.y + expand * 2);
+        const ImVec2 targetPos(selected->min.x - expand, selected->min.y - expand);
         const ImVec2 at =
             Animation::AnimateVector(segmentedTabId, targetPos, Animation::GetConfig().TabSpeed);
         const ImVec2 size = Animation::AnimateVector(
@@ -189,7 +197,7 @@ void EndSegmentedTabs()
     }
     for (const auto& item : segmentedTabs)
     {
-        const bool active = item.active && *item.active == item.index;
+        const bool active = item.activeIndex == item.index;
         const ImVec4 target = active ? theme.Text : theme.TextDisabled;
         const ImVec4 color = Animation::AnimateColor(ImGui::GetID(item.label.c_str()), target);
         const ImVec2 textSize = ImGui::CalcTextSize(item.label.c_str());
@@ -236,16 +244,40 @@ bool Tab(const char* label, int* active, int index)
     const float height = ImGui::GetFrameHeight() + padding.y * 0.5f;
     const ImVec2 size(textSize.x + padding.x * 2.5f, height);
     ImGui::PushID(label);
-    const bool clicked = ImGui::InvisibleButton("##tab", size);
-    const ImVec2 itemMin = ImGui::GetItemRectMin(), itemMax = ImGui::GetItemRectMax();
+    ImGui::InvisibleButton("##tab", size);
+    const ImVec2 itemMin = ImGui::GetItemRectMin();
+    const ImVec2 itemMax = ImGui::GetItemRectMax();
+    const bool hovered = ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
     ImGui::PopID();
     lastTab = {windowId, ImGui::GetFrameCount(), itemMax.x, itemMin.y};
-    if (clicked)
-        *active = index;
-    const bool selected = *active == index;
+    auto& drag = tabDragStates[windowId];
+    const bool mouseDown = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+    const bool mouseClicked = ImGui::IsMouseClicked(ImGuiMouseButton_Left);
+    const bool mouseReleased = ImGui::IsMouseReleased(ImGuiMouseButton_Left);
+    if (hovered && mouseClicked)
+    {
+        drag.dragging = true;
+        drag.preview = index;
+    }
+    if (drag.dragging && mouseDown && hovered)
+    {
+        drag.preview = index;
+    }
+    if (drag.dragging && mouseReleased)
+    {
+        if (hovered)
+            drag.preview = index;
+        if (drag.preview >= 0)
+            *active = drag.preview;
+        drag.dragging = false;
+        drag.preview = -1;
+    }
+    const int displayActive = drag.dragging && drag.preview >= 0 ? drag.preview : *active;
+    const bool clicked = *active == index && mouseReleased;
+    const bool selected = displayActive == index;
     if (segmentedTabsOpen)
     {
-        segmentedTabs.push_back({label, itemMin, itemMax, index, active});
+        segmentedTabs.push_back({label, itemMin, itemMax, index, displayActive});
         return clicked;
     }
     const auto& theme = Theme::Get();
