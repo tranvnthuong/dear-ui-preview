@@ -128,7 +128,8 @@ bool BeginPanel(const char* t, const ImVec2& s, bool showTitle)
 
     const bool hovered = ImGui::IsWindowHovered(
         ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
-    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+    const bool canScroll = panel->ScrollMax.y > 0.0f || panel->ScrollMax.x > 0.0f;
+    if (hovered && canScroll && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
     {
         scrollState.pressCandidate = true;
         scrollState.dragging = false;
