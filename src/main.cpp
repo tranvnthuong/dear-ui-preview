@@ -188,29 +188,34 @@ static LRESULT WINAPI WndProc(HWND h, UINT m, WPARAM w, LPARAM l)
             break;
         case WM_NCHITTEST:
         {
-            POINT p = {
-                GET_X_LPARAM(l),
-                GET_Y_LPARAM(l)
-            };
+            POINT p = {GET_X_LPARAM(l), GET_Y_LPARAM(l)};
 
             RECT rc;
             GetWindowRect(h, &rc);
 
             const int border = 8;
 
-            bool left   = p.x < rc.left + border;
-            bool right  = p.x >= rc.right - border;
-            bool top    = p.y < rc.top + border;
+            bool left = p.x < rc.left + border;
+            bool right = p.x >= rc.right - border;
+            bool top = p.y < rc.top + border;
             bool bottom = p.y >= rc.bottom - border;
 
-            if (top && left) return HTTOPLEFT;
-            if (top && right) return HTTOPRIGHT;
-            if (bottom && left) return HTBOTTOMLEFT;
-            if (bottom && right) return HTBOTTOMRIGHT;
-            if (left) return HTLEFT;
-            if (right) return HTRIGHT;
-            if (top) return HTTOP;
-            if (bottom) return HTBOTTOM;
+            if (top && left)
+                return HTTOPLEFT;
+            if (top && right)
+                return HTTOPRIGHT;
+            if (bottom && left)
+                return HTBOTTOMLEFT;
+            if (bottom && right)
+                return HTBOTTOMRIGHT;
+            if (left)
+                return HTLEFT;
+            if (right)
+                return HTRIGHT;
+            if (top)
+                return HTTOP;
+            if (bottom)
+                return HTBOTTOM;
 
             if (p.y < rc.top + border + 30)
                 return HTCAPTION;
@@ -298,10 +303,7 @@ void Header(int* active, bool* closeRequested)
     }
     ImGui::EndChild();
     ImGui::SameLine(0, 20);
-    ImGui::PushStyleVar(
-        ImGuiStyleVar_FramePadding,
-        ImVec2(14.0f, 7.0f)
-    );
+    ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(14.0f, 7.0f));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 12.0f);
     const float tabOffsetY = 12.0f;
     dui::BeginSegmentedTabs("main-navigation");
@@ -312,16 +314,17 @@ void Header(int* active, bool* closeRequested)
     HeaderAction("Widgets", ICON_FA_CUBES_STACKED, active, 1, compact);
     ImGui::SameLine();
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + tabOffsetY);
-    HeaderAction("Settings", ICON_FA_GEAR, active, 2, compact);
+    HeaderAction("Dashboard", ICON_FA_CHART_PIE, active, 2, compact);
     ImGui::SameLine();
     ImGui::SetCursorPosY(ImGui::GetCursorPosY() + tabOffsetY);
-    HeaderAction("About", ICON_FA_CIRCLE_INFO, active, 3, compact);
+    HeaderAction("Settings", ICON_FA_GEAR, active, 3, compact);
+    ImGui::SameLine();
+    ImGui::SetCursorPosY(ImGui::GetCursorPosY() + tabOffsetY);
+    HeaderAction("About", ICON_FA_CIRCLE_INFO, active, 4, compact);
     dui::EndSegmentedTabs();
     ImGui::PopStyleVar(2);
-    ImGui::SameLine((std::max)(
-        ImGui::GetCursorPosX() + ImGui::GetStyle().ItemSpacing.x,
-        ImGui::GetWindowContentRegionMax().x - 150
-    ));
+    ImGui::SameLine((std::max)(ImGui::GetCursorPosX() + ImGui::GetStyle().ItemSpacing.x,
+        ImGui::GetWindowContentRegionMax().x - 150));
     if (dui::GhostButton(ICON_FA_WINDOW_MINIMIZE, ImVec2(42, 42)))
     {
         ShowWindow(g_previewHwnd, SW_MINIMIZE);
@@ -381,23 +384,16 @@ void ToggleFullscreen()
     {
         GetWindowRect(g_previewHwnd, &g_windowedRect);
 
-        g_windowedStyle = GetWindowLongW(
-            g_previewHwnd, GWL_STYLE);
+        g_windowedStyle = GetWindowLongW(g_previewHwnd, GWL_STYLE);
 
         MONITORINFO mi{};
         mi.cbSize = sizeof(mi);
 
-        GetMonitorInfoW(
-            MonitorFromWindow(g_previewHwnd, MONITOR_DEFAULTTONEAREST),
-            &mi);
+        GetMonitorInfoW(MonitorFromWindow(g_previewHwnd, MONITOR_DEFAULTTONEAREST), &mi);
 
-        SetWindowLongW(
-            g_previewHwnd,
-            GWL_STYLE,
-            WS_POPUP | WS_VISIBLE);
+        SetWindowLongW(g_previewHwnd, GWL_STYLE, WS_POPUP | WS_VISIBLE);
 
-        SetWindowPos(
-            g_previewHwnd,
+        SetWindowPos(g_previewHwnd,
             HWND_TOP,
             mi.rcMonitor.left,
             mi.rcMonitor.top,
@@ -409,13 +405,9 @@ void ToggleFullscreen()
     }
     else
     {
-        SetWindowLongW(
-            g_previewHwnd,
-            GWL_STYLE,
-            g_windowedStyle);
+        SetWindowLongW(g_previewHwnd, GWL_STYLE, g_windowedStyle);
 
-        SetWindowPos(
-            g_previewHwnd,
+        SetWindowPos(g_previewHwnd,
             nullptr,
             g_windowedRect.left,
             g_windowedRect.top,
@@ -807,6 +799,72 @@ void WidgetsPage()
         RightDemo(ImVec2(-1, contentH));
     }
 }
+void DashboardPage()
+{
+    static int activeSection = 0;
+    const float font = ImGui::GetFontSize();
+    const float contentHeight = ImGui::GetContentRegionAvail().y;
+    if (!ImGui::BeginTable("dashboard-layout",
+            2,
+            ImGuiTableFlags_SizingStretchProp | ImGuiTableFlags_NoSavedSettings))
+        return;
+
+    ImGui::TableSetupColumn("dashboard-sidebar", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableSetupColumn("dashboard-content", ImGuiTableColumnFlags_WidthStretch);
+    ImGui::TableNextColumn();
+    if (dui::BeginSidebar(
+            "dashboard-sidebar", dui::SidebarItemStyle::Square, ImVec2(120.0f, contentHeight)))
+    {
+        dui::SidebarItem("Overview", ICON_FA_CHART_LINE, &activeSection, 0);
+        dui::SidebarItem("Analytics", ICON_FA_CHART_PIE, &activeSection, 1);
+        dui::SidebarItem("Projects", ICON_FA_FOLDER, &activeSection, 2);
+        dui::SidebarItem("Calendar", ICON_FA_CALENDAR_DAYS, &activeSection, 3);
+        dui::Spacing();
+        dui::Separator();
+        dui::SidebarItem("Profile", ICON_FA_CIRCLE_USER, &activeSection, 4);
+        dui::SidebarItem("Message", ICON_FA_MESSAGE, &activeSection, 5);
+        dui::SidebarItem("Setting", ICON_FA_GEAR, &activeSection, 6);
+    }
+    dui::EndSidebar();
+
+    ImGui::TableNextColumn();
+    static const char* sections[] = {"Overview", "Analytics", "Projects", "Calendar", "Profile", "Message", "Setting"};
+    if (dui::BeginPanel("Dashboard",
+            ImVec2(-1, contentHeight)))
+    {
+        ImGui::TextColored(dui::Theme::Get().Secondary, "%s", sections[activeSection]);
+        ImGui::Text("Your workspace at a glance.");
+        if (activeSection == 0)
+        {
+            dui::Spacing();
+            if (ImGui::BeginTable("dashboard-summary", 3, ImGuiTableFlags_SizingStretchSame))
+            {
+                ImGui::TableNextColumn();
+                dui::BeginPanel("Active projects", ImVec2(-1, font * 6.5f));
+                ImGui::TextColored(dui::Theme::Get().Primary, "12");
+                ImGui::Text("Projects");
+                dui::EndPanel();
+                ImGui::TableNextColumn();
+                dui::BeginPanel("Tasks completed", ImVec2(-1, font * 6.5f));
+                ImGui::TextColored(dui::Theme::Get().Secondary, "84%%");
+                ImGui::Text("Completion");
+                dui::EndPanel();
+                ImGui::TableNextColumn();
+                dui::BeginPanel("Upcoming", ImVec2(-1, font * 6.5f));
+                ImGui::TextColored(dui::Theme::Get().Text, "3");
+                ImGui::Text("Events this week");
+                dui::EndPanel();
+                ImGui::EndTable();
+            }
+        }
+        dui::Spacing();
+        dui::BeginHeader("Recent activity");
+        ImGui::Text("Workspace is ready. Use the sidebar to switch sections.");
+        dui::EndHeader();
+        dui::EndPanel();
+    }
+    ImGui::EndTable();
+}
 void SettingsPage()
 {
     static bool reduced = false;
@@ -897,6 +955,8 @@ void DrawDashboard(bool* closeRequested)
     else if (page == 1)
         WidgetsPage();
     else if (page == 2)
+        DashboardPage();
+    else if (page == 3)
         SettingsPage();
     else
     {
@@ -947,8 +1007,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         L"DearUIPreview",
         nullptr};
     RegisterClassEx(&wc);
-    HWND hwnd = CreateWindowEx(
-        0,
+    HWND hwnd = CreateWindowEx(0,
         wc.lpszClassName,
         L"DearUI Preview",
         WS_POPUP | WS_VISIBLE,
@@ -959,8 +1018,7 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         nullptr,
         nullptr,
         wc.hInstance,
-        nullptr
-    );
+        nullptr);
     g_previewHwnd = hwnd;
     CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     if (!CreateDevice(hwnd))

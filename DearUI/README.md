@@ -71,6 +71,19 @@ Invalid color channels and non-finite theme values are rejected. `Apply` updates
 
 `BeginWindow`/`EndWindow`, `BeginPanel`/`EndPanel`, `BeginChild`/`EndChild`, groups, headers and footers preserve the matching ImGui pairing. Panels are styled fixed-layout cards with scrollbars hidden; use `BeginChild` for an explicitly scrollable region. A `Begin*` function that returns `false` still requires its matching `End*` when the underlying ImGui API requires it. `BeginTabItem` tracks whether `EndTabItem` is needed.
 
+Use `BeginSidebar`/`EndSidebar` to create a theme-styled navigation panel. Choose one style when calling `BeginSidebar`: `Rectangle` places each icon beside its label, while `Square` stacks and centers them and automatically uses a narrower panel with tighter horizontal padding. The selected item gets a rounded active surface with an appear and slide animation.
+
+```cpp
+static int section = 0;
+if (dui::BeginSidebar(
+        "settings-sidebar", dui::SidebarItemStyle::Rectangle, ImVec2(120, 0)))
+{
+    dui::SidebarItem("Overview", ICON_FA_CHART_LINE, &section, 0);
+    dui::SidebarItem("Projects", ICON_FA_FOLDER, &section, 1);
+}
+dui::EndSidebar();
+```
+
 ```cpp
 static int page = 0;
 dui::Tab("Home", &page, 0);

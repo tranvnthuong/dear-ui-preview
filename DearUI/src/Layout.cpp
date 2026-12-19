@@ -33,6 +33,11 @@ struct SegmentedTabItem
     int index = 0;
     int activeIndex = -1;
 };
+struct SidebarState
+{
+    ImGuiID id = 0;
+    SidebarItemStyle itemStyle = SidebarItemStyle::Rectangle;
+};
 struct TabDragState
 {
     ImGuiID window = 0;
@@ -40,6 +45,7 @@ struct TabDragState
     int preview = -1;
 };
 std::unordered_map<ImGuiID, TabDragState> tabDragStates;
+std::vector<SidebarState> sidebars;
 std::vector<TabState> tabItems;
 std::vector<ImGuiID> contentIds;
 std::vector<bool> contentScales;
@@ -314,6 +320,143 @@ bool Tab(const char* label, int* active, int index)
         label);
     return clicked;
 }
+bool BeginSidebar(const char* id, SidebarItemStyle itemStyle, const ImVec2& size)
+{
+    const char* sidebarId = id && *id ? id : "##sidebar";
+    const ImGuiID animationId = ImGui::GetID(sidebarId);
+    const auto& theme = Theme::Get();
+    ImVec2 sidebarSize = size;
+    if (itemStyle == SidebarItemStyle::Square)
+    {
+        const float compactWidth = ImGui::GetFontSize() * 9.0f;
+        if (sidebarSize.x == 0.0f || sidebarSize.x > compactWidth)
+            sidebarSize.x = compactWidth;
+    }
+    ImGui::PushStyleColor(ImGuiCol_ChildBg, theme.PanelBg);
+    ImGui::PushStyleColor(ImGuiCol_Border, theme.Border);
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, theme.PanelRounding);
+    ImGui::PushStyleVar(
+        ImGuiStyleVar_WindowPadding, ImVec2(theme.PanelPadding, theme.PanelPadding));
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(theme.ItemSpacing, theme.ItemSpacing));
+    const bool visible = ImGui::BeginChild(sidebarId,
+        sidebarSize,
+        ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
+        ImGuiWindowFlags_NoScrollbar);
+    sidebars.push_back({animationId, itemStyle});
+    return visible;
+}
+
+bool SidebarItem(const char* label, const char* icon, int* active, int index)
+{
+    if (sidebars.empty() || !active || !label)
+        return false;
+
+    const auto& theme = Theme::Get();
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float availableWidth = ImGui::GetContentRegionAvail().x;
+    const bool square = sidebars.back().itemStyle == SidebarItemStyle::Square;
+    const float itemWidth = square ? std::min(availableWidth, ImGui::GetFontSize() * 5.6f)
+                                   : availableWidth;
+    const float itemHeight = square ? itemWidth : ImGui::GetFrameHeight() + style.FramePadding.y;
+    if (square && availableWidth > itemWidth)
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + (availableWidth - itemWidth) * 0.5f);
+
+    ImGui::PushID(sidebars.back().id);
+    ImGui::PushID(index);
+    const bool clicked = ImGui::InvisibleButton("##sidebar-item", ImVec2(itemWidth, itemHeight));
+    const bool hovered = ImGui::IsItemHovered();
+    const ImVec2 itemMin = ImGui::GetItemRectMin();
+    const ImVec2 itemMax = ImGui::GetItemRectMax();
+    if (clicked)
+    {
+        *active = index;
+        Animation::RestartFloat(sidebars.back().id ^ 0x74a31u, 0.0f);
+    }
+    const bool selected = *active == index;
+    ImDrawList* drawList = ImGui::GetWindowDrawList();
+
+    if (hovered && !selected)
+    {
+        ImVec4 hover = theme.Hover;
+        hover.w *= 0.48f;
+        drawList->AddRectFilled(itemMin,
+            itemMax,
+            ImGui::GetColorU32(hover),
+            style.FrameRounding);
+    }
+    if (selected)
+    {
+        const ImGuiID sidebarId = sidebars.back().id;
+        const float appear = Animation::AnimateFloat(
+            sidebarId ^ 0x74a31u, 1.0f, Animation::GetConfig().TabSpeed, Easing::EaseOutCubic);
+        const ImVec2 targetPos(itemMin.x, itemMin.y);
+        const ImVec2 targetSize(itemWidth, itemHeight);
+        const ImVec2 animatedPos = Animation::AnimateVector(
+            sidebarId ^ 0x193bu, targetPos, Animation::GetConfig().TabSpeed);
+        const ImVec2 animatedSize = Animation::AnimateVector(
+            sidebarId ^ 0x193cu, targetSize, Animation::GetConfig().TabSpeed);
+        const float scale = 0.92f + 0.08f * appear;
+        const ImVec2 center(animatedPos.x + animatedSize.x * 0.5f,
+            animatedPos.y + animatedSize.y * 0.5f);
+        const ImVec2 half(animatedSize.x * scale * 0.5f, animatedSize.y * scale * 0.5f);
+        ImVec4 selectedBg = theme.Active;
+        selectedBg.w *= 0.18f + 0.12f * appear;
+        drawList->AddRectFilled(ImVec2(center.x - half.x, center.y - half.y),
+            ImVec2(center.x + half.x, center.y + half.y),
+            ImGui::GetColorU32(selectedBg),
+            style.FrameRounding);
+        ImVec4 border = theme.Primary;
+        border.w *= 0.4f * appear;
+        drawList->AddRect(ImVec2(center.x - half.x, center.y - half.y),
+            ImVec2(center.x + half.x, center.y + half.y),
+            ImGui::GetColorU32(border),
+            style.FrameRounding,
+            0,
+            1.0f);
+    }
+
+    const ImVec4 textColor = selected ? theme.Text : theme.TextDisabled;
+    const ImVec4 iconColor = selected ? theme.Primary : theme.TextDisabled;
+    const ImVec2 iconSize = icon && *icon ? ImGui::CalcTextSize(icon) : ImVec2(0, 0);
+    const ImVec2 textSize = ImGui::CalcTextSize(label);
+    if (square)
+    {
+        const float iconY = itemMin.y + itemHeight * 0.20f;
+        const float iconX = itemMin.x + (itemWidth - iconSize.x) * 0.5f;
+        if (icon && *icon)
+            drawList->AddText(ImVec2(iconX, iconY), ImGui::GetColorU32(iconColor), icon);
+        drawList->AddText(ImVec2(itemMin.x + (itemWidth - textSize.x) * 0.5f,
+                          itemMin.y + itemHeight * 0.60f - textSize.y * 0.5f),
+            ImGui::GetColorU32(textColor),
+            label);
+    }
+    else
+    {
+        const float contentX = itemMin.x + style.FramePadding.x;
+        const float contentY = itemMin.y + (itemHeight - std::max(iconSize.y, textSize.y)) * 0.5f;
+        if (icon && *icon)
+            drawList->AddText(ImVec2(contentX, contentY), ImGui::GetColorU32(iconColor), icon);
+        drawList->AddText(ImVec2(contentX + ((icon && *icon) ? iconSize.x + style.ItemInnerSpacing.x : 0),
+                          itemMin.y + (itemHeight - textSize.y) * 0.5f),
+            ImGui::GetColorU32(textColor),
+            label);
+    }
+
+    ImGui::PopID();
+    ImGui::PopID();
+    return clicked;
+}
+
+void EndSidebar()
+{
+    if (sidebars.empty())
+        return;
+    sidebars.pop_back();
+    ImGui::EndChild();
+    ImGui::PopStyleVar(3);
+    ImGui::PopStyleColor(2);
+}
+
 bool BeginAnimatedContent(const char* id, int active, Transition transition)
 {
     ImGui::PushID(id ? id : "content");

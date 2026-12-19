@@ -29,6 +29,19 @@ void BeginSegmentedTabs(const char* id);
 void EndSegmentedTabs();
 // Draws a theme-aware tab. Wrap a row in BeginSegmentedTabs()/EndSegmentedTabs() for a shared track.
 bool Tab(const char*, int*, int);
+enum class SidebarItemStyle
+{
+    Square,
+    Rectangle
+};
+bool BeginSidebar(const char* id,
+    SidebarItemStyle itemStyle = SidebarItemStyle::Rectangle,
+    const ImVec2& size = ImVec2(0, 0));
+bool SidebarItem(const char* label,
+    const char* icon,
+    int* active,
+    int index);
+void EndSidebar();
 bool BeginAnimatedContent(const char*, int, Transition transition = Transition::FadeSlideRight);
 void EndAnimatedContent();
 }  // namespace dui
