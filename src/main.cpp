@@ -271,8 +271,7 @@ void DrawOuterFrame()
 
 bool HeaderAction(const char* label, const char* glyph, int* active, int index, bool compact)
 {
-    std::string tab = compact ? glyph : (std::string(glyph) + "  " + label);
-    return dui::Tab(tab.c_str(), active, index);
+    return dui::Tab(compact ? "" : label, active, index, glyph);
 }
 
 void Header(int* active, bool* closeRequested)

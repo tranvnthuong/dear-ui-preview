@@ -36,6 +36,7 @@ struct TabLayoutState
 struct SegmentedTabItem
 {
     std::string label;
+    std::string icon;
     ImVec2 min, max;
     int index = 0;
     int activeIndex = -1;
@@ -277,12 +278,21 @@ void EndSegmentedTabs()
         const bool active = item.activeIndex == item.index;
         const ImVec4 target = active ? theme.Text : theme.TextDisabled;
         const ImVec4 color = Animation::AnimateColor(ImGui::GetID(item.label.c_str()), target);
+        const bool hasIcon = !item.icon.empty();
+        const ImVec2 iconSize = hasIcon ? ImGui::CalcTextSize(item.icon.c_str()) : ImVec2(0, 0);
         const ImVec2 textSize = ImGui::CalcTextSize(item.label.c_str());
-        const float x = ImGui::GetStyle().FramePadding.x;
-        drawList->AddText(
-            ImVec2(item.min.x + x, item.min.y + ((item.max.y - item.min.y) - textSize.y) * 0.5f),
-            ImGui::GetColorU32(color),
-            item.label.c_str());
+        const float gap = hasIcon && !item.label.empty() ? ImGui::GetStyle().ItemInnerSpacing.x : 0.0f;
+        const float contentWidth = iconSize.x + gap + textSize.x;
+        const float x = item.min.x + (item.max.x - item.min.x - contentWidth) * 0.5f;
+        if (hasIcon)
+            drawList->AddText(ImVec2(x, item.min.y + ((item.max.y - item.min.y) - iconSize.y) * 0.5f),
+                ImGui::GetColorU32(active ? theme.Primary : theme.TextDisabled),
+                item.icon.c_str());
+        if (!item.label.empty())
+            drawList->AddText(ImVec2(x + iconSize.x + gap,
+                              item.min.y + ((item.max.y - item.min.y) - textSize.y) * 0.5f),
+                ImGui::GetColorU32(color),
+                item.label.c_str());
     }
     segmentedTabs.clear();
     segmentedTabId = 0;
@@ -303,10 +313,11 @@ void EndTabItem()
     if (b)
         ImGui::EndTabItem();
 }
-bool Tab(const char* label, int* active, int index)
+bool Tab(const char* label, int* active, int index, const char* icon)
 {
     if (!active || !label)
         return false;
+    const bool hasIcon = icon && *icon;
     const ImGuiID windowId = ImGui::GetID("##DearUI_TabWindow");
     ImVec2 start = ImGui::GetCursorScreenPos();
     if (lastTab.frame == ImGui::GetFrameCount() && lastTab.window == windowId &&
@@ -317,9 +328,12 @@ bool Tab(const char* label, int* active, int index)
     }
     const ImGuiID indicatorId = ImGui::GetID(active);
     const ImVec2 textSize = ImGui::CalcTextSize(label);
+    const ImVec2 iconSize = hasIcon ? ImGui::CalcTextSize(icon) : ImVec2(0, 0);
     const ImVec2 padding = ImGui::GetStyle().FramePadding;
     const float height = ImGui::GetFrameHeight() + padding.y * 0.5f;
-    const ImVec2 size(textSize.x + padding.x * 2.5f, height);
+    const float iconGap = hasIcon && *label ? ImGui::GetStyle().ItemInnerSpacing.x : 0.0f;
+    const float contentWidth = iconSize.x + iconGap + textSize.x;
+    const ImVec2 size(contentWidth + padding.x * 2.5f, height);
     ImGui::PushID(label);
     ImGui::InvisibleButton("##tab", size);
     const ImVec2 itemMin = ImGui::GetItemRectMin();
@@ -354,7 +368,7 @@ bool Tab(const char* label, int* active, int index)
     const bool selected = displayActive == index;
     if (segmentedTabsOpen)
     {
-        segmentedTabs.push_back({label, itemMin, itemMax, index, displayActive});
+        segmentedTabs.push_back({label, hasIcon ? icon : "", itemMin, itemMax, index, displayActive});
         return clicked;
     }
     const auto& theme = Theme::Get();
@@ -397,9 +411,19 @@ bool Tab(const char* label, int* active, int index)
             0,
             1.0f);
     }
-    drawList->AddText(ImVec2(itemMin.x + padding.x, itemMin.y + (height - textSize.y) * .5f),
-        ImGui::GetColorU32(color),
-        label);
+    const float contentX = itemMin.x + (size.x - contentWidth) * 0.5f;
+    if (hasIcon)
+    {
+        const ImVec4 iconColor = selected ? theme.Primary : theme.TextDisabled;
+        drawList->AddText(ImVec2(contentX, itemMin.y + (height - iconSize.y) * 0.5f),
+            ImGui::GetColorU32(iconColor),
+            icon);
+    }
+    if (*label)
+        drawList->AddText(ImVec2(contentX + iconSize.x + iconGap,
+                          itemMin.y + (height - textSize.y) * .5f),
+            ImGui::GetColorU32(color),
+            label);
     return clicked;
 }
 bool BeginSidebar(const char* id, SidebarItemStyle itemStyle, const ImVec2& size)

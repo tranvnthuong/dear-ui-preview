@@ -28,7 +28,7 @@ void EndTabItem();
 void BeginSegmentedTabs(const char* id);
 void EndSegmentedTabs();
 // Draws a theme-aware tab. Wrap a row in BeginSegmentedTabs()/EndSegmentedTabs() for a shared track.
-bool Tab(const char*, int*, int);
+bool Tab(const char*, int*, int, const char* icon = nullptr);
 enum class SidebarItemStyle
 {
     Square,
