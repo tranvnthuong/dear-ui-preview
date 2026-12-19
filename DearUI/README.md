@@ -71,6 +71,14 @@ Invalid color channels and non-finite theme values are rejected. `Apply` updates
 
 `BeginWindow`/`EndWindow`, `BeginPanel`/`EndPanel`, `BeginChild`/`EndChild`, groups, headers and footers preserve the matching ImGui pairing. Panels are styled fixed-layout cards with scrollbars hidden; use `BeginChild` for an explicitly scrollable region. A `Begin*` function that returns `false` still requires its matching `End*` when the underlying ImGui API requires it. `BeginTabItem` tracks whether `EndTabItem` is needed.
 
+Panels support mouse or touch drag scrolling from their empty background. A panel title is shown by default; pass `false` as the third argument to hide it while keeping the first argument as the panel ID:
+
+```cpp
+dui::BeginPanel("preview-content", ImVec2(320, 240), false);
+// Add panel content here.
+dui::EndPanel();
+```
+
 Use `BeginSidebar`/`EndSidebar` to create a theme-styled navigation panel. Choose one style when calling `BeginSidebar`: `Rectangle` places each icon beside its label, while `Square` stacks and centers them and automatically uses a narrower panel with tighter horizontal padding. The selected item gets a rounded active surface with an appear and slide animation.
 
 ```cpp

@@ -828,9 +828,9 @@ void DashboardPage()
     dui::EndSidebar();
 
     ImGui::TableNextColumn();
-    static const char* sections[] = {"Overview", "Analytics", "Projects", "Calendar", "Profile", "Message", "Setting"};
-    if (dui::BeginPanel("Dashboard",
-            ImVec2(-1, contentHeight)))
+    static const char* sections[] = {
+        "Overview", "Analytics", "Projects", "Calendar", "Profile", "Message", "Setting"};
+    if (dui::BeginPanel("Dashboard", ImVec2(-1, contentHeight), false))
     {
         ImGui::TextColored(dui::Theme::Get().Secondary, "%s", sections[activeSection]);
         ImGui::Text("Your workspace at a glance.");

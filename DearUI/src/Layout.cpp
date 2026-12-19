@@ -19,6 +19,13 @@ struct ContentState
     int tab = -1;
     int lastFrame = 0;
 };
+struct PanelScrollState
+{
+    ImVec2 lastMousePos = ImVec2(0, 0);
+    bool pressCandidate = false;
+    bool dragging = false;
+    int lastFrame = 0;
+};
 struct TabLayoutState
 {
     ImGuiID window = 0;
@@ -50,6 +57,7 @@ std::vector<TabState> tabItems;
 std::vector<ImGuiID> contentIds;
 std::vector<bool> contentScales;
 std::unordered_map<ImGuiID, ContentState> contentStates;
+std::unordered_map<ImGuiID, PanelScrollState> panelScrollStates;
 TabLayoutState lastTab;
 std::vector<SegmentedTabItem> segmentedTabs;
 ImGuiID segmentedTabId = 0;
@@ -69,7 +77,7 @@ void EndWindow()
     ImGui::PopStyleVar();
     ImGui::PopStyleColor();
 }
-bool BeginPanel(const char* t, const ImVec2& s)
+bool BeginPanel(const char* t, const ImVec2& s, bool showTitle)
 {
     ImVec4 bg = Theme::Get().PanelBg;
     bg.w *= Theme::GetSurfaceOpacity();
@@ -78,11 +86,55 @@ bool BeginPanel(const char* t, const ImVec2& s)
     ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, Theme::Get().PanelRounding);
     ImGui::PushStyleVar(
         ImGuiStyleVar_WindowPadding, ImVec2(Theme::Get().PanelPadding, Theme::Get().PanelPadding));
-    bool visible = ImGui::BeginChild(t,
+    const bool visible = ImGui::BeginChild(t,
         s,
         ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
         ImGuiWindowFlags_NoScrollbar);
-    if (visible && t && *t)
+    ImGuiWindow* panel = ImGui::GetCurrentWindow();
+    auto& scrollState = panelScrollStates[panel->ID];
+    scrollState.lastFrame = ImGui::GetFrameCount();
+    if (panelScrollStates.size() > 128 && (ImGui::GetFrameCount() % 120) == 0)
+    {
+        const int frame = ImGui::GetFrameCount();
+        for (auto it = panelScrollStates.begin(); it != panelScrollStates.end();)
+            if (frame - it->second.lastFrame > 600)
+                it = panelScrollStates.erase(it);
+            else
+                ++it;
+    }
+
+    const bool hovered = ImGui::IsWindowHovered(
+        ImGuiHoveredFlags_ChildWindows | ImGuiHoveredFlags_AllowWhenBlockedByActiveItem);
+    if (hovered && ImGui::IsMouseClicked(ImGuiMouseButton_Left))
+    {
+        scrollState.pressCandidate = true;
+        scrollState.dragging = false;
+        scrollState.lastMousePos = ImGui::GetIO().MousePos;
+    }
+    if (scrollState.pressCandidate)
+    {
+        const bool mouseDown = ImGui::IsMouseDown(ImGuiMouseButton_Left);
+        const bool mouseReleased = ImGui::IsMouseReleased(ImGuiMouseButton_Left);
+        const bool dragThresholdReached = ImGui::IsMouseDragPastThreshold(ImGuiMouseButton_Left);
+        if (!scrollState.dragging && dragThresholdReached)
+        {
+            // Let a panel drag take over from buttons and other widgets beneath the pointer.
+            ImGui::ClearActiveID();
+            scrollState.dragging = true;
+        }
+        if (scrollState.dragging)
+        {
+            const ImVec2 mouse = ImGui::GetIO().MousePos;
+            ImGui::SetScrollY(ImGui::GetScrollY() - (mouse.y - scrollState.lastMousePos.y));
+            scrollState.lastMousePos = mouse;
+        }
+        if (mouseReleased || (!mouseDown && !scrollState.dragging))
+        {
+            scrollState.pressCandidate = false;
+            scrollState.dragging = false;
+        }
+    }
+    if (visible && showTitle && t && *t)
     {
         ImVec2 p = ImGui::GetWindowPos();
         ImDrawList* dl = ImGui::GetWindowDrawList();
@@ -324,7 +376,6 @@ bool BeginSidebar(const char* id, SidebarItemStyle itemStyle, const ImVec2& size
 {
     const char* sidebarId = id && *id ? id : "##sidebar";
     const ImGuiID animationId = ImGui::GetID(sidebarId);
-    const auto& theme = Theme::Get();
     ImVec2 sidebarSize = size;
     if (itemStyle == SidebarItemStyle::Square)
     {
@@ -332,16 +383,7 @@ bool BeginSidebar(const char* id, SidebarItemStyle itemStyle, const ImVec2& size
         if (sidebarSize.x == 0.0f || sidebarSize.x > compactWidth)
             sidebarSize.x = compactWidth;
     }
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, theme.PanelBg);
-    ImGui::PushStyleColor(ImGuiCol_Border, theme.Border);
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, theme.PanelRounding);
-    ImGui::PushStyleVar(
-        ImGuiStyleVar_WindowPadding, ImVec2(theme.PanelPadding, theme.PanelPadding));
-    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(theme.ItemSpacing, theme.ItemSpacing));
-    const bool visible = ImGui::BeginChild(sidebarId,
-        sidebarSize,
-        ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding,
-        ImGuiWindowFlags_NoScrollbar);
+    const bool visible = BeginPanel(sidebarId, sidebarSize, false);
     sidebars.push_back({animationId, itemStyle});
     return visible;
 }
@@ -452,9 +494,7 @@ void EndSidebar()
     if (sidebars.empty())
         return;
     sidebars.pop_back();
-    ImGui::EndChild();
-    ImGui::PopStyleVar(3);
-    ImGui::PopStyleColor(2);
+    EndPanel();
 }
 
 bool BeginAnimatedContent(const char* id, int active, Transition transition)
