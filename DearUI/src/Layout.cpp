@@ -32,7 +32,6 @@ struct SegmentedTabItem
     ImVec2 min, max;
     int index = 0;
     int* active = nullptr;
-    bool hovered = false;
 };
 std::vector<TabState> tabItems;
 std::vector<ImGuiID> contentIds;
@@ -163,15 +162,6 @@ void EndSegmentedTabs()
     const ImVec2 min(segmentedTabs.front().min.x - inset, segmentedTabs.front().min.y - inset);
     const ImVec2 max(segmentedTabs.back().max.x + inset, segmentedTabs.back().max.y + inset);
     drawList->AddRectFilled(min, max, ImGui::GetColorU32(theme.ChildBg), rounding);
-    for (const auto& item : segmentedTabs)
-    {
-        if (item.hovered && (!item.active || *item.active != item.index))
-        {
-            ImVec4 hover = theme.Hover;
-            hover.w *= 0.72f;
-            drawList->AddRectFilled(item.min, item.max, ImGui::GetColorU32(hover), rounding);
-        }
-    }
     auto selected = std::find_if(segmentedTabs.begin(),
         segmentedTabs.end(),
         [](const auto& item) { return item.active && *item.active == item.index; });
@@ -200,7 +190,7 @@ void EndSegmentedTabs()
     for (const auto& item : segmentedTabs)
     {
         const bool active = item.active && *item.active == item.index;
-        const ImVec4 target = (active || item.hovered) ? theme.Text : theme.TextDisabled;
+        const ImVec4 target = active ? theme.Text : theme.TextDisabled;
         const ImVec4 color = Animation::AnimateColor(ImGui::GetID(item.label.c_str()), target);
         const ImVec2 textSize = ImGui::CalcTextSize(item.label.c_str());
         const float x = ImGui::GetStyle().FramePadding.x;
@@ -247,7 +237,6 @@ bool Tab(const char* label, int* active, int index)
     const ImVec2 size(textSize.x + padding.x * 2.5f, height);
     ImGui::PushID(label);
     const bool clicked = ImGui::InvisibleButton("##tab", size);
-    const bool hovered = ImGui::IsItemHovered();
     const ImVec2 itemMin = ImGui::GetItemRectMin(), itemMax = ImGui::GetItemRectMax();
     ImGui::PopID();
     lastTab = {windowId, ImGui::GetFrameCount(), itemMax.x, itemMin.y};
@@ -256,22 +245,16 @@ bool Tab(const char* label, int* active, int index)
     const bool selected = *active == index;
     if (segmentedTabsOpen)
     {
-        segmentedTabs.push_back({label, itemMin, itemMax, index, active, hovered});
+        segmentedTabs.push_back({label, itemMin, itemMax, index, active});
         return clicked;
     }
     const auto& theme = Theme::Get();
     ImDrawList* drawList = ImGui::GetWindowDrawList();
     const float rounding = ImGui::GetStyle().FrameRounding;
     const ImVec4 trackColor = theme.ChildBg;
-    const ImVec4 target = selected ? theme.Text : (hovered ? theme.Text : theme.TextDisabled);
+    const ImVec4 target = selected ? theme.Text : theme.TextDisabled;
     const ImVec4 color = Animation::AnimateColor(ImGui::GetID(label), target);
     drawList->AddRectFilled(itemMin, itemMax, ImGui::GetColorU32(trackColor), rounding);
-    if (hovered && !selected)
-    {
-        ImVec4 hoverColor = theme.Hover;
-        hoverColor.w *= 0.72f;
-        drawList->AddRectFilled(itemMin, itemMax, ImGui::GetColorU32(hoverColor), rounding);
-    }
     if (selected)
     {
         const ImVec2 targetMin(itemMin.x, itemMin.y);
