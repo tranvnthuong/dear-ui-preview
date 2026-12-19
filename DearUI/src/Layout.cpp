@@ -62,6 +62,13 @@ TabLayoutState lastTab;
 std::vector<SegmentedTabItem> segmentedTabs;
 ImGuiID segmentedTabId = 0;
 bool segmentedTabsOpen = false;
+
+bool SnapIndicatorsDuringInteraction()
+{
+    ImGuiContext* context = ImGui::GetCurrentContext();
+    return context && (context->MovingWindow != nullptr ||
+        ImGui::IsMouseDragging(ImGuiMouseButton_Left));
+}
 }  // namespace
 bool BeginWindow(const char* t, bool* o, ImGuiWindowFlags f)
 {
@@ -236,10 +243,22 @@ void EndSegmentedTabs()
         const ImVec2 targetSize(selected->max.x - selected->min.x + expand * 2,
             selected->max.y - selected->min.y + expand * 2);
         const ImVec2 targetPos(selected->min.x - expand, selected->min.y - expand);
-        const ImVec2 at =
-            Animation::AnimateVector(segmentedTabId, targetPos, Animation::GetConfig().TabSpeed);
-        const ImVec2 size = Animation::AnimateVector(
-            segmentedTabId ^ 0xa517u, targetSize, Animation::GetConfig().TabSpeed);
+        ImVec2 at;
+        ImVec2 size;
+        if (SnapIndicatorsDuringInteraction())
+        {
+            Animation::SnapVector(segmentedTabId, targetPos);
+            Animation::SnapVector(segmentedTabId ^ 0xa517u, targetSize);
+            at = targetPos;
+            size = targetSize;
+        }
+        else
+        {
+            at = Animation::AnimateVector(
+                segmentedTabId, targetPos, Animation::GetConfig().TabSpeed);
+            size = Animation::AnimateVector(
+                segmentedTabId ^ 0xa517u, targetSize, Animation::GetConfig().TabSpeed);
+        }
         ImVec4 active = theme.Primary;
         active.w *= 0.22f;
         drawList->AddRectFilled(
@@ -348,10 +367,21 @@ bool Tab(const char* label, int* active, int index)
     if (selected)
     {
         const ImVec2 targetMin(itemMin.x, itemMin.y);
-        const ImVec2 at =
-            Animation::AnimateVector(indicatorId, targetMin, Animation::GetConfig().TabSpeed);
-        const ImVec2 animatedSize =
-            Animation::AnimateVector(indicatorId ^ 0xa517u, size, Animation::GetConfig().TabSpeed);
+        ImVec2 at;
+        ImVec2 animatedSize;
+        if (drag.dragging || SnapIndicatorsDuringInteraction())
+        {
+            Animation::SnapVector(indicatorId, targetMin);
+            Animation::SnapVector(indicatorId ^ 0xa517u, size);
+            at = targetMin;
+            animatedSize = size;
+        }
+        else
+        {
+            at = Animation::AnimateVector(indicatorId, targetMin, Animation::GetConfig().TabSpeed);
+            animatedSize = Animation::AnimateVector(
+                indicatorId ^ 0xa517u, size, Animation::GetConfig().TabSpeed);
+        }
         ImVec4 activeColor = theme.Primary;
         activeColor.w *= 0.22f;
         drawList->AddRectFilled(at,
@@ -429,14 +459,30 @@ bool SidebarItem(const char* label, const char* icon, int* active, int index)
     if (selected)
     {
         const ImGuiID sidebarId = sidebars.back().id;
-        const float appear = Animation::AnimateFloat(
-            sidebarId ^ 0x74a31u, 1.0f, Animation::GetConfig().TabSpeed, Easing::EaseOutCubic);
+        const bool snapIndicator = SnapIndicatorsDuringInteraction();
+        const ImGuiID appearId = sidebarId ^ 0x74a31u;
+        const float appear = snapIndicator
+            ? (Animation::SnapFloat(appearId, 1.0f), 1.0f)
+            : Animation::AnimateFloat(
+                  appearId, 1.0f, Animation::GetConfig().TabSpeed, Easing::EaseOutCubic);
         const ImVec2 targetPos(itemMin.x, itemMin.y);
         const ImVec2 targetSize(itemWidth, itemHeight);
-        const ImVec2 animatedPos = Animation::AnimateVector(
-            sidebarId ^ 0x193bu, targetPos, Animation::GetConfig().TabSpeed);
-        const ImVec2 animatedSize = Animation::AnimateVector(
-            sidebarId ^ 0x193cu, targetSize, Animation::GetConfig().TabSpeed);
+        ImVec2 animatedPos;
+        ImVec2 animatedSize;
+        if (snapIndicator)
+        {
+            Animation::SnapVector(sidebarId ^ 0x193bu, targetPos);
+            Animation::SnapVector(sidebarId ^ 0x193cu, targetSize);
+            animatedPos = targetPos;
+            animatedSize = targetSize;
+        }
+        else
+        {
+            animatedPos = Animation::AnimateVector(
+                sidebarId ^ 0x193bu, targetPos, Animation::GetConfig().TabSpeed);
+            animatedSize = Animation::AnimateVector(
+                sidebarId ^ 0x193cu, targetSize, Animation::GetConfig().TabSpeed);
+        }
         const float scale = 0.92f + 0.08f * appear;
         const ImVec2 center(animatedPos.x + animatedSize.x * 0.5f,
             animatedPos.y + animatedSize.y * 0.5f);

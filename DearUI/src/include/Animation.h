@@ -17,4 +17,6 @@ float AnimateFloat(
 ImVec4 AnimateColor(ImGuiID id, const ImVec4& target, float speed = -1.0f);
 ImVec2 AnimateVector(ImGuiID id, const ImVec2& target, float speed = -1.0f);
 void RestartFloat(ImGuiID id, float startValue);
+void SnapFloat(ImGuiID id, float value);
+void SnapVector(ImGuiID id, const ImVec2& value);
 }  // namespace dui::Animation

@@ -177,4 +177,16 @@ void RestartFloat(ImGuiID id, float value)
     s.value = value;
     s.initialized = true;
 }
+void SnapFloat(ImGuiID id, float value)
+{
+    auto& s = Get(id);
+    s.value = value;
+    s.initialized = true;
+}
+void SnapVector(ImGuiID id, const ImVec2& value)
+{
+    auto& s = Get(id);
+    s.vector = value;
+    s.initialized = true;
+}
 }  // namespace dui::Animation
